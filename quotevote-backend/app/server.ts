@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { GraphQLError } from 'graphql';
 import { solidResolvers } from './data/resolvers/solidResolvers';
+import { featuredPostsResolver } from './data/resolvers/featuredPostsResolver';
 import { domainTypeDefs } from './data/types';
 import type { GraphQLContext, PubSub } from './types/graphql';
 import { requireAuth } from './data/utils/requireAuth';
@@ -28,6 +29,7 @@ const httpServer = http.createServer(app);
 // Environment Variables
 const PORT = process.env.PORT || 4000;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/quotevote';
+const CORS_ORIGIN = process.env.CORS_ORIGIN || process.env.CLIENT_URL || 'http://localhost:3000';
 
 async function startServer() {
   // 1. Database Connection (Mongoose v9)
@@ -51,7 +53,20 @@ async function startServer() {
         hello: String
         status: String
         solidConnectionStatus: SolidConnectionStatus
-        featuredPosts(limit: Int, offset: Int): Posts
+        featuredPosts(
+          limit: Int
+          offset: Int
+          searchKey: String
+          startDateRange: String
+          endDateRange: String
+          friendsOnly: Boolean
+          groupId: String
+          userId: String
+          approved: Boolean
+          deleted: Boolean
+          interactions: Boolean
+          sortOrder: String
+        ): Posts
       }
 
       type Mutation {
@@ -62,53 +77,6 @@ async function startServer() {
           solidPushPortableState(input: PortableStateInput!): Boolean
           solidAppendActivityEvent(input: ActivityEventInput!): Boolean
           heartbeat: HeartbeatResponse
-      }
-
-      type Post {
-        _id: String
-        userId: String
-        groupId: String
-        title: String
-        text: String
-        citationUrl: String
-        url: String
-        deleted: Boolean
-        upvotes: Int
-        downvotes: Int
-        featuredSlot: Int
-        enable_voting: Boolean
-        dayPoints: Int
-        pointTimestamp: String
-        votedBy: [String]
-        bookmarkedBy: [String]
-        approvedBy: [String]
-        rejectedBy: [String]
-        reportedBy: [String]
-        created: String
-        creator: PostCreator
-      }
-
-      type PostCreator {
-        _id: String
-        name: String
-        username: String
-        avatar: String
-      }
-
-      type Pagination {
-        total_count: Int
-        limit: Int
-        offset: Int
-      }
-
-      type Posts {
-        entities: [Post]
-        pagination: Pagination
-      }
-
-      type HeartbeatResponse {
-        success: Boolean!
-        timestamp: String!
       }
 
       type SolidConnectionStatus {
@@ -149,6 +117,7 @@ async function startServer() {
           status: () => 'Active',
         },
       },
+      featuredPostsResolver,
       solidResolvers,
     ],
   });
@@ -156,7 +125,12 @@ async function startServer() {
   await server.start();
 
   // 3. Middleware & Routes Integration
-  app.use(cors<cors.CorsRequest>());
+  app.use(
+    cors<cors.CorsRequest>({
+      origin: CORS_ORIGIN,
+      credentials: true,
+    })
+  );
   app.use(express.json());
 
   // Auth Routes

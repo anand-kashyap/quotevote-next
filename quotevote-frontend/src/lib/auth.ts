@@ -49,7 +49,7 @@ export async function loginUser(
 ): Promise<LoginResponse> {
     try {
         const serverUrl = env.serverUrl;
-        const response = await fetch(`${serverUrl}/login`, {
+        const response = await fetch(`${serverUrl}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password }),
@@ -64,16 +64,16 @@ export async function loginUser(
             };
         }
 
-        const { token, user } = data;
+        const { accessToken, user } = data;
 
-        if (!token) {
+        if (!accessToken) {
             return { success: false, error: 'No token received from server.' };
         }
 
         // Persist token to localStorage + qv-token cookie for middleware
-        setToken(token);
+        setToken(accessToken);
 
-        return { success: true, data: { user: user as Record<string, unknown>, token } };
+        return { success: true, data: { user: user as Record<string, unknown>, token: accessToken } };
     } catch (error) {
         return {
             success: false,
@@ -84,10 +84,10 @@ export async function loginUser(
 
 /**
  * Sign up user
- * 
+ *
  * @param userData - User signup data
  * @returns Promise with signup response
- * 
+ *
  * @todo Replace with actual GraphQL mutation when auth is migrated
  */
 export async function signupUser(userData: {
@@ -126,10 +126,10 @@ export async function signupUser(userData: {
 
 /**
  * Reset password
- * 
+ *
  * @param email - User's email
  * @returns Promise with reset response
- * 
+ *
  * @todo Replace with actual GraphQL mutation when auth is migrated
  */
 export async function resetPassword(email: string): Promise<{ success: boolean; error?: string }> {
